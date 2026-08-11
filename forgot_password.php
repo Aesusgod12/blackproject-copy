@@ -32,7 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $del->execute();
 
             // Generate a code and store a hash of it.
-            $code = send_reset_code($email, $user['full_name']);
+            // send_reset_code() returns [sent, message, code].
+            [$codeSent, $codeMessage, $code] = send_reset_code($email, $user['full_name']);
             $codeHash = password_hash($code, PASSWORD_BCRYPT);
             $expires = date('Y-m-d H:i:s', time() + RESET_CODE_TTL);
 
@@ -44,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['reset_email'] = $email;
             $_SESSION['reset_code']  = $code; // demo/dev only (to show on screen)
 
-            $success = 'A 6-digit reset code has been sent to your email. Please check your inbox (and spam folder).';
+            $success = $codeMessage;
         }
     }
 }

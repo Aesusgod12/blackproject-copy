@@ -8,7 +8,7 @@ $email = trim($_POST['email'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($step === 'request') {
-        // Step 1: find admin by email and send a reset code.
+        // Step 1: find admin by email and send a reset code (real SMTP delivery).
         if ($email === '' || !is_real_email($email)) {
             $errors[] = 'Please enter a valid email address.';
         } else {
@@ -17,26 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $admin = $stmt->get_result()->fetch_assoc();
 
-            if ($admin && $admin['email_verified']) {
-                $code = generate_numeric_code(6);
-                store_verification_code($admin['id'], $code, 900);
-
-                $subject = 'P&R Notes Admin — Password Reset Code';
-                $message = "Hello " . $admin['full_name'] . ",\n\n"
-                         . "Your password reset code is:\n\n   " . $code . "\n\n"
-                         . "This code expires in 15 minutes.\n\n— P&R Notes Admin Team";
-                $headers  = "From: P&R Notes Admin <" . MAIL_FROM . ">\r\n";
-                $headers .= "Reply-To: " . MAIL_FROM . "\r\n";
-                $headers .= "MIME-Version: 1.0\r\n";
-                $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
-                @mail($email, $subject, $message, $headers);
+            if ($admin && (int)$admin['email_verified']) {
+                // Overwrite any previous code for this admin so old codes stop working.
+                $code = send_admin_reset_code($email, $admin['full_name']);
+                store_verification_code($admin['id'], $code, 60); // expires in 1 minute
 
                 $_SESSION['reset_admin_email'] = $email;
-                $_SESSION['reset_admin_code'] = $code; // demo display
                 $step = 'reset';
+                $success = 'A password reset code has been sent to your email. It expires in 1 minute.';
             } else {
-                // Don't reveal whether the email exists; generic message but
-                // still scan a code for consistency in demo.
+                // Don't reveal whether the email exists.
                 $errors[] = 'No verified admin account found with that email address.';
             }
         }
@@ -57,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $resetTarget = $stmt->get_result()->fetch_assoc();
 
             if (!$resetTarget || !verify_numeric_code($resetTarget['id'], $code)) {
-                $errors[] = 'Invalid or expired reset code.';
+                $errors[] = 'Invalid or expired reset code. Please request a new one.';
             } elseif (!is_valid_admin_password($newpass)) {
                 $errors[] = 'Password must be at least 8 characters and contain a mix of uppercase, lowercase, symbol and number.';
             } elseif ($newpass !== $confirm) {
@@ -69,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt2 = $conn->prepare("UPDATE users SET password=? , verification_code_hash=NULL, verification_expires_at=NULL WHERE id=?");
                 $stmt2->bind_param('si', $hash, $resetTarget['id']);
                 $stmt2->execute();
-                unset($_SESSION['reset_admin_email'], $_SESSION['reset_admin_code']);
+                unset($_SESSION['reset_admin_email']);
                 $_SESSION['flash_admin_success'] = 'Password reset successfully. Please log in with your new password.';
                 header('Location: login.php');
                 exit;
@@ -108,19 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
     <h1><?php echo $step === 'request' ? 'Forgot Password' : 'Reset Password'; ?></h1>
     <p><?php echo $step === 'request'
-        ? 'Enter your admin email and we\'ll send you a reset code.'
+        ? 'Enter your admin email and we\'ll send you a one-time reset code.'
         : 'Enter the reset code sent to your email and choose a new password.'; ?></p>
 
     <?php if ($success): ?><div class="alert alert-success"><?php echo e($success); ?></div><?php endif; ?>
     <?php if ($errors): ?>
       <div class="alert alert-error"><?php foreach ($errors as $err) echo e($err).'<br>'; ?></div>
-    <?php endif; ?>
-
-    <?php if (($step === 'reset') && !empty($_SESSION['reset_admin_code'])): ?>
-      <div class="alert alert-success">
-        <strong>Demo mode:</strong> your reset code is <strong><?php echo e($_SESSION['reset_admin_code']); ?></strong>
-        (shown because mail() may not deliver on a local machine).
-      </div>
     <?php endif; ?>
 
     <?php if ($step === 'request'): ?>

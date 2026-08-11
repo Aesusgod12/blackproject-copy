@@ -46,22 +46,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $stmt = $conn->prepare("SELECT id FROM users WHERE email=? OR username=?");
+        $stmt = $conn->prepare("SELECT id, email, username, is_verified FROM users WHERE email=? OR username=?");
         $stmt->bind_param('ss', $email, $username);
         $stmt->execute();
-        if ($stmt->get_result()->num_rows > 0) {
-            $errors[] = 'An account with that email or username already exists.';
+        $existing = $stmt->get_result();
+        if ($existing->num_rows > 0) {
+            // If an existing account with this email/username is NOT verified,
+            // it is only a pending registration — delete it and let the user
+            // re-register (a fresh verification link will be sent).
+            $existingRow = $existing->fetch_assoc();
+            if ((int)$existingRow['is_verified'] === 0) {
+                $delStmt = $conn->prepare("DELETE FROM users WHERE id = ?");
+                $delStmt->bind_param('i', $existingRow['id']);
+                $delStmt->execute();
+                $delStmt->close();
+                // Invalidate any old verification tokens for this email.
+                $oldTokens = $conn->prepare("UPDATE email_verifications SET used = 1 WHERE email = ? AND used = 0");
+                $oldTokens->bind_param('s', $email);
+                $oldTokens->execute();
+                $oldTokens->close();
+            } else {
+                $errors[] = 'An account with that email or username already exists.';
+            }
         }
         $stmt->close();
     }
 
     if (!$errors) {
         $hash = password_hash($password, PASSWORD_BCRYPT);
-        $stmt = $conn->prepare("INSERT INTO users (full_name, email, username, password) VALUES (?,?,?,?)");
+        $stmt = $conn->prepare("INSERT INTO users (full_name, email, username, password, is_verified) VALUES (?,?,?,?,0)");
         $stmt->bind_param('ssss', $full_name, $email, $username, $hash);
         if ($stmt->execute()) {
-            $_SESSION['flash_success'] = 'Account created successfully! Please log in.';
-            header('Location: login.php');
+            // Send a verification email with a link.
+            [$sent, $message, $devLink] = send_verification_email($email, $full_name);
+
+            // Store the email in session so the verify page knows which account.
+            $_SESSION['pending_verify_email'] = $email;
+            $_SESSION['pending_verify_msg']   = $message;
+            if ($devLink) {
+                $_SESSION['pending_verify_link'] = $devLink;
+            }
+
+            header('Location: verify_email.php');
             exit;
         } else {
             $errors[] = 'Something went wrong. Please try again.';

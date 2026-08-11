@@ -82,16 +82,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt2->bind_param('si', $codeHash, $userId);
             $stmt2->execute();
 
-            // Step 3: send email verification code (store hashed).
-            $vcode = generate_numeric_code(6);
-            store_verification_code($userId, $vcode, 900);
-            if (function_exists('send_admin_verification_code')) {
-                $mailed = send_admin_verification_code($email, $full_name);
-            }
+// Step 3: send an email-verification LINK (real delivery via SMTP).
+            $sent = send_admin_verification_link($email, $full_name);
 
-            // Store the generated admin code + verification code in session for display.
+            // Store the generated admin code in session for the setup step.
             $_SESSION['pending_admin_code'] = $code;
-            $_SESSION['pending_vcode'] = $vcode;
+            $_SESSION['pending_verify_msg'] = $sent[1];
 
             header('Location: verify_email.php');
             exit;

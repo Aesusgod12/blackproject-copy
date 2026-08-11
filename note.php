@@ -73,13 +73,20 @@ include 'includes/header.php';
 
   <div class="detail-grid">
     <div>
-      <div class="viewer-panel">
+<div class="viewer-panel">
         <div class="viewer-toolbar">
-          <span class="page-indicator">Preview</span>
+          <button type="button" id="pdf-prev" class="toolbar-btn" title="Previous page">&#9664;</button>
+          <span class="page-indicator"><span id="pdf-page-num">1</span> / <span id="pdf-total-pages">…</span></span>
+          <button type="button" id="pdf-next" class="toolbar-btn" title="Next page">&#9654;</button>
           <div class="spacer"></div>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span class="zoom-indicator" id="pdf-zoom">100%</span>
         </div>
-        <iframe class="pdf-frame" src="<?php echo e(UPLOAD_URL . $note['file_path']); ?>"></iframe>
+<div id="pdf-viewer" data-src="<?php echo UPLOAD_URL . $note['file_path']; ?>" class="pdf-canvas-wrap">
+          <canvas id="pdf-canvas"></canvas>
+          <div id="pdf-error" style="display:none;color:#fca5a5;padding:20px;text-align:center;">
+            Unable to load this document. <a href="download.php?id=<?php echo $id; ?>" style="color:#5f85ff;">Download it instead</a>.
+          </div>
+        </div>
       </div>
 
       <div class="comments-panel" id="comments">
@@ -161,6 +168,10 @@ function promptReport(form){
   return true;
 }
 </script>
+
+<!-- Inline PDF viewer (PDF.js) — renders on canvas, no browser download toolbar -->
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="js/pdf-viewer.js"></script>
 
 <?php
 function ordinal($n) {

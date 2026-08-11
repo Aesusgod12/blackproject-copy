@@ -124,7 +124,7 @@ include 'includes/header.php';
           <td><span class="status-badge status-<?php echo e($r['status']); ?>"><?php echo ucfirst(e($r['status'])); ?></span></td>
           <td>
             <div class="admin-row-actions">
-              <a href="../note.php?id=<?php echo $r['note_id']; ?>" class="admin-btn blue" target="_blank">View</a>
+              <a href="view_note.php?id=<?php echo $r['note_id']; ?>" class="admin-btn blue">View</a>
               <form method="POST" style="display:inline;" onsubmit="return confirm('Delete the reported note permanently?');"><input type="hidden" name="report_id" value="<?php echo $r['id']; ?>"><input type="hidden" name="do_action" value="delete_note"><button class="admin-btn red" type="submit">Delete Note</button></form>
               <?php if ($r['status'] === 'pending'): ?>
                 <form method="POST" style="display:inline;"><input type="hidden" name="report_id" value="<?php echo $r['id']; ?>"><input type="hidden" name="do_action" value="resolve"><button class="admin-btn" type="submit">Ignore</button></form>

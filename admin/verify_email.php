@@ -1,52 +1,85 @@
 <?php
 require_once '../config.php';
-require_login();
 
-if (is_admin() && empty($_SESSION['pending_vcode'])) {
-    // Already a fully verified admin with no pending verification → go to dashboard.
-    header('Location: dashboard.php');
-    exit;
-}
+$status = '';   // 'info' | 'success' | 'error'
+$message = '';
+$email = '';
 
-$errors = [];
-$success = '';
-$code = trim($_POST['code'] ?? '');
-$resend = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['resend']);
+// Case 1: A verification link was clicked (token in query string).
+$token = trim($_GET['token'] ?? '');
+if ($token !== '') {
+    $tokenHash = hash('sha256', $token);
+    $now = date('Y-m-d H:i:s');
 
-$userId   = $_SESSION['user_id'];
-$email    = '';
-$fullName = '';
+    $stmt = $conn->prepare("SELECT id, email, expires_at, used FROM email_verifications WHERE token_hash=? AND used=0");
+    $stmt->bind_param('s', $tokenHash);
+    $stmt->execute();
+    $rec = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
 
-$stmt = $conn->prepare("SELECT email, full_name, email_verified FROM users WHERE id = ?");
-$stmt->bind_param('i', $userId);
-$stmt->execute();
-$u = $stmt->get_result()->fetch_assoc();
-if ($u) { $email = $u['email']; $fullName = $u['full_name']; }
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$resend) {
-    if ($code === '') {
-        $errors[] = 'Please enter the 6-digit verification code.';
-    } elseif (!verify_numeric_code($userId, $code)) {
-        $errors[] = 'Invalid or expired verification code. Please try again.';
+    if (!$rec) {
+        $status  = 'error';
+        $message = 'This verification link is invalid or has already been used.';
+    } elseif ($rec['expires_at'] < $now) {
+        $status  = 'error';
+        $message = 'This verification link has expired. Please register again to receive a fresh link.';
     } else {
-        $stmt2 = $conn->prepare("UPDATE users SET email_verified = 1, verification_code_hash = NULL, verification_expires_at = NULL WHERE id = ?");
-        $stmt2->bind_param('i', $userId);
-        $stmt2->execute();
-        unset($_SESSION['pending_vcode']);
-        $success = 'Email verified successfully! Your admin account is now active.';
-        // Redirect to show the admin login code and then dashboard.
+        // Mark token used.
+        $upd = $conn->prepare("UPDATE email_verifications SET used=1 WHERE id=?");
+        $upd->bind_param('i', $rec['id']);
+        $upd->execute();
+        $upd->close();
+
+        // Mark the admin account verified.
+        $usr = $conn->prepare("UPDATE users SET email_verified=1, verification_code_hash=NULL, verification_expires_at=NULL WHERE email=? AND is_admin=1");
+        $usr->bind_param('s', $rec['email']);
+        $usr->execute();
+        $usr->close();
+
+        // Log the admin in (if same browser) so they can proceed to set a code.
+        $sel = $conn->prepare("SELECT id, full_name, username, is_admin FROM users WHERE email=? AND is_admin=1");
+        $sel->bind_param('s', $rec['email']);
+        $sel->execute();
+        $admin = $sel->get_result()->fetch_assoc();
+        $sel->close();
+
+        if ($admin) {
+            $_SESSION['user_id']   = $admin['id'];
+            $_SESSION['full_name'] = $admin['full_name'];
+            $_SESSION['username']  = $admin['username'];
+            $_SESSION['is_admin']  = true;
+            $_SESSION['flash_admin_success'] = 'Your email has been verified. Please set your admin login code.';
+        }
+
+        // If the admin already has a code configured, go to dashboard; otherwise setup.
+        if ($admin) {
+            $codeStmt = $conn->prepare("SELECT admin_code_hash FROM users WHERE id = ?");
+            $codeStmt->bind_param('i', $admin['id']);
+            $codeStmt->execute();
+            $hascode = $codeStmt->get_result()->fetch_assoc()['admin_code_hash'] ?? '';
+            $codeStmt->close();
+            if (!empty($hascode)) {
+                header('Location: dashboard.php');
+                exit;
+            }
+        }
         header('Location: setup_code.php');
         exit;
     }
-}
-
-// Resend code
-if ($resend && $email) {
-    $vcode = generate_numeric_code(6);
-    store_verification_code($userId, $vcode, 900);
-    send_admin_verification_code($email, $fullName);
-    $_SESSION['pending_vcode'] = $vcode;
-    $success = 'A new verification code has been sent to ' . e($email) . '.';
+} else {
+    // Case 2: Just registered → show "check your inbox" screen.
+    if (isset($_SESSION['user_id']) && !empty($_SESSION['pending_verify_msg'])) {
+        $status  = 'info';
+        $message = $_SESSION['pending_verify_msg'];
+        $email   = $_SESSION['pending_verify_email'] ?? '';
+        unset($_SESSION['pending_verify_msg'], $_SESSION['pending_verify_email']);
+    } elseif (isset($_SESSION['user_id'])) {
+        $status  = 'info';
+        $message = 'A verification link has been sent to your email. Please check your inbox (and spam folder).';
+    } else {
+        $status  = 'error';
+        $message = 'This page is only accessible as part of the admin registration process.';
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -77,39 +110,33 @@ if ($resend && $email) {
     <div class="admin-login-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>
     </div>
-    <h1>Verify Your Email</h1>
-    <p>A 6-digit verification code was sent to<br><strong style="color:#8b9bff;"><?php echo e($email); ?></strong></p>
+    <h1>Email Verification</h1>
 
-    <?php if ($success): ?><div class="alert alert-success"><?php echo e($success); ?></div><?php endif; ?>
-    <?php if ($errors): ?>
-      <div class="alert alert-error"><?php foreach ($errors as $err) echo e($err).'<br>'; ?></div>
-    <?php endif; ?>
-
-    <?php if (!empty($_SESSION['pending_vcode'])): ?>
-      <div class="alert alert-success" style="word-break:break-all;">
-        <strong>Demo mode:</strong> your verification code is <strong><?php echo e($_SESSION['pending_vcode']); ?></strong>
-        (shown because mail() may not deliver on a local machine).
-      </div>
-    <?php endif; ?>
-
-    <form method="POST" action="verify_email.php">
-      <div class="form-group">
-        <label>Verification Code</label>
-        <div class="input-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <input type="text" name="code" placeholder="Enter 6-digit code" maxlength="6" value="<?php echo e($code); ?>" required autofocus>
+    <?php if ($status === 'info'): ?>
+      <div class="verify-inbox">
+        <div class="verify-icon">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#1e40ff" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>
         </div>
+        <p><?php echo e($message); ?></p>
+        <?php if (!empty($email)): ?>
+          <p class="hint-text">We sent it to <strong style="color:#8b9bff;"><?php echo e($email); ?></strong>.</p>
+        <?php endif; ?>
+        <p class="hint-text">The link expires in 24 hours. If you can't find it, check your spam/junk folder.</p>
+        <p class="hint-text">
+          Already verified? <a href="setup_code.php" style="color:#8b9bff;">Continue to set your admin code</a>
+        </p>
       </div>
-      <button type="submit" class="admin-btn-primary">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-        Verify Email
-      </button>
-    </form>
+    <?php elseif ($status === 'success'): ?>
+      <div class="alert alert-success"><?php echo e($message); ?></div>
+      <a href="setup_code.php" class="admin-btn-primary" style="display:block;text-align:center;margin-top:20px;text-decoration:none;">Set My Admin Code</a>
+    <?php elseif ($status === 'error'): ?>
+      <div class="alert alert-error"><?php echo e($message); ?></div>
+      <a href="register.php" class="admin-btn-primary" style="display:block;text-align:center;margin-top:20px;text-decoration:none;">Register Again</a>
+    <?php endif; ?>
 
-    <form method="POST" action="verify_email.php" style="margin-top:14px;">
-      <input type="hidden" name="resend" value="1">
-      <button type="submit" class="admin-btn-outline">Resend Code</button>
-    </form>
+    <div class="admin-login-foot">
+      <a href="login.php" style="color:#8b9bff;">Back to Admin Login</a>
+    </div>
   </div>
 </div>
 </body>

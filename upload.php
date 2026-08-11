@@ -10,13 +10,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $subject_id = (int)($_POST['subject_id'] ?? 0);
     $semester = (int)($_POST['semester'] ?? 0);
     $description = trim($_POST['description'] ?? '');
-    $agree = isset($_POST['agree']);
 
     if ($title === '' || $subject_id === 0 || $semester === 0) {
         $errors[] = 'Please fill in the Note Title, Subject and Semester.';
-    }
-    if (!$agree) {
-        $errors[] = 'You must agree to the Terms of Use and Community Guidelines.';
     }
     if (!isset($_FILES['document']) || $_FILES['document']['error'] !== UPLOAD_ERR_OK) {
         $errors[] = 'Please choose a PDF file to upload.';
@@ -84,43 +80,37 @@ include 'includes/header.php';
         <input type="text" name="title" placeholder="Enter note title" value="<?php echo e($title ?? ''); ?>" required>
       </div>
       <div class="form-group">
+        <label>Semester *</label>
+        <select name="semester" id="semester" required>
+          <option value="">Select semester</option>
+          <?php for ($i = 1; $i <= 8; $i++): ?>
+            <option value="<?php echo $i; ?>"><?php echo $i; ?></option>
+          <?php endfor; ?>
+        </select>
+      </div>
+      <div class="form-group">
         <label>Subject *</label>
         <select name="subject_id" id="subject_id" required>
-          <option value="">Select subject</option>
+          <option value="">Select semester first</option>
           <?php while ($s = $subjects->fetch_assoc()): ?>
-            <option value="<?php echo $s['id']; ?>" data-semester="<?php echo $s['semester']; ?>"><?php echo e($s['name']); ?> (Semester <?php echo $s['semester']; ?>)</option>
+            <option value="<?php echo $s['id']; ?>" data-semester="<?php echo $s['semester']; ?>"><?php echo e($s['name']); ?></option>
           <?php endwhile; ?>
         </select>
       </div>
-      <div class="two-col">
-        <div class="form-group">
-          <label>Semester *</label>
-          <select name="semester" id="semester" required>
-            <option value="">Select semester</option>
-            <?php for ($i = 1; $i <= 8; $i++): ?>
-              <option value="<?php echo $i; ?>"><?php echo $i; ?></option>
-            <?php endfor; ?>
-          </select>
+      <div class="form-group">
+        <label>Document File *</label>
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('document').click();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div id="dz-text">Drag &amp; drop your file here<br>or <a href="#">click to browse</a></div>
         </div>
-        <div class="form-group">
-          <label>Document File *</label>
-          <div class="dropzone" id="dropzone" onclick="document.getElementById('document').click();">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <div id="dz-text">Drag &amp; drop your file here<br>or <a href="#">click to browse</a></div>
-          </div>
-          <input type="file" id="document" name="document" accept="application/pdf" style="display:none" required>
-          <p class="file-hint">PDF only, max size 20MB</p>
-        </div>
+        <input type="file" id="document" name="document" accept="application/pdf" style="display:none" required>
+        <p class="file-hint">PDF only, max size 20MB</p>
       </div>
       <div class="form-group">
         <label>Description (Optional)</label>
         <textarea name="description" placeholder="Enter a short description about your notes..."><?php echo e($description ?? ''); ?></textarea>
       </div>
-      <div class="upload-terms">
-        <input type="checkbox" name="agree" id="agree" style="margin-top:3px;">
-        <label for="agree">By uploading, you agree to our <a href="#">Terms of Use</a> and <a href="#">Community Guidelines</a>.</label>
-      </div>
-      <div class="upload-submit-row">
+<div class="upload-submit-row">
         <button type="submit" class="btn-submit">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           Submit for Review
@@ -201,4 +191,29 @@ include 'includes/header.php';
 <?php endif; ?>
 
 <script src="js/main.js"></script>
+<script>
+(function () {
+  const semesterSelect = document.getElementById('semester');
+  const subjectSelect = document.getElementById('subject_id');
+  const subjectOptions = Array.prototype.slice.call(subjectSelect.querySelectorAll('option[data-semester]'));
+
+  function filterSubjects() {
+    const sem = semesterSelect.value;
+    subjectSelect.innerHTML = '<option value="">Select semester first</option>';
+    if (sem === '') {
+      return;
+    }
+    subjectOptions.forEach(function (opt) {
+      if (opt.getAttribute('data-semester') === sem) {
+        subjectSelect.appendChild(opt.cloneNode(true));
+      }
+    });
+    if (subjectSelect.options.length === 1) {
+      subjectSelect.innerHTML = '<option value="">No subjects available for this semester</option>';
+    }
+  }
+
+  semesterSelect.addEventListener('change', filterSubjects);
+})();
+</script>
 <?php include 'includes/footer.php'; ?>

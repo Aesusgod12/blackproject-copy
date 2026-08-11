@@ -23,14 +23,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($code === '') {
             $errors[] = 'Please enter your admin login code.';
         } else {
-            $res = $conn->query("SELECT id, full_name, username, admin_code_hash, email_verified FROM users WHERE is_admin = 1 AND email_verified = 1 LIMIT 1");
-            $admin = $res ? $res->fetch_assoc() : null;
-            if (!$admin || empty($admin['admin_code_hash']) || !password_verify($code, $admin['admin_code_hash'])) {
+            // Find the admin whose login code matches (supports multiple admins).
+            $res = $conn->query("SELECT id, full_name, username, admin_code_hash FROM users WHERE is_admin = 1 AND email_verified = 1");
+            $matched = null;
+            while ($row = ($res ? $res->fetch_assoc() : null)) {
+                if (!empty($row['admin_code_hash']) && password_verify($code, $row['admin_code_hash'])) {
+                    $matched = $row;
+                    break;
+                }
+            }
+            if (!$matched) {
                 $errors[] = 'Invalid admin login code.';
             } else {
-                $_SESSION['user_id']   = $admin['id'];
-                $_SESSION['full_name'] = $admin['full_name'];
-                $_SESSION['username']  = $admin['username'];
+                session_regenerate_id(true);
+                $_SESSION['user_id']   = $matched['id'];
+                $_SESSION['full_name'] = $matched['full_name'];
+                $_SESSION['username']  = $matched['username'];
                 $_SESSION['is_admin']  = true;
                 header('Location: dashboard.php');
                 exit;
@@ -56,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $vcode = generate_numeric_code(6);
                         store_verification_code($user['id'], $vcode, 900);
                         send_admin_verification_code($user['email'], $user['full_name']);
+                        session_regenerate_id(true);
                         $_SESSION['user_id']   = $user['id'];
                         $_SESSION['full_name'] = $user['full_name'];
                         $_SESSION['username']  = $user['username'];
@@ -64,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         header('Location: verify_email.php');
                         exit;
                     }
+                    session_regenerate_id(true);
                     $_SESSION['user_id']   = $user['id'];
                     $_SESSION['full_name'] = $user['full_name'];
                     $_SESSION['username']  = $user['username'];

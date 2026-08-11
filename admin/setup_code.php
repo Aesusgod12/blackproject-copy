@@ -3,33 +3,52 @@ require_once '../config.php';
 require_login();
 require_admin();
 
-// This page is viewed right after email verification to show the admin's
-// generated admin login code. Only accessible while the code hash hasn't
-// been changed manually and the email is verified.
+// Only admins whose email is verified (or who are mid-registration) may set a code.
 $userId = $_SESSION['user_id'];
 $stmt = $conn->prepare("SELECT email_verified, admin_code_hash FROM users WHERE id = ?");
 $stmt->bind_param('i', $userId);
 $stmt->execute();
 $u = $stmt->get_result()->fetch_assoc();
 
-if (!$u || !$u['email_verified']) {
+if (!$u) {
+    header('Location: login.php');
+    exit;
+}
+
+// If the email is NOT verified, require verification first.
+if (!(int)$u['email_verified']) {
     header('Location: verify_email.php');
     exit;
 }
 
-$code = $_SESSION['pending_admin_code'] ?? '';
+$errors = [];
+$success = '';
+$newCode = '';
 
-if ($code === '' && !empty($u['admin_code_hash'])) {
-    // Code already set; skip to dashboard.
-    header('Location: dashboard.php');
-    exit;
-}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_code'])) {
+    $newCode = trim($_POST['new_admin_code'] ?? '');
+    $confirm = trim($_POST['confirm_admin_code'] ?? '');
 
-$copied = false;
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_code'])) {
-    unset($_SESSION['pending_admin_code'], $_SESSION['pending_vcode']);
-    header('Location: dashboard.php');
-    exit;
+    if ($newCode === '' || strlen($newCode) < 6) {
+        $errors[] = 'Admin code must be at least 6 characters.';
+    } elseif ($newCode !== $confirm) {
+        $errors[] = 'The admin codes do not match.';
+    }
+
+    if (!$errors) {
+        $codeHash = password_hash($newCode, PASSWORD_BCRYPT);
+        $upd = $conn->prepare("UPDATE users SET admin_code_hash = ? WHERE id = ?");
+        $upd->bind_param('si', $codeHash, $userId);
+        if ($upd->execute()) {
+            // Clear any pending registration state and go to the login page.
+            unset($_SESSION['pending_admin_code'], $_SESSION['pending_vcode'], $_SESSION['pending_verify_msg'], $_SESSION['pending_verify_email']);
+            $_SESSION['flash_admin_success'] = 'Your admin login code has been set. Please log in to continue.';
+            header('Location: login.php');
+            exit;
+        } else {
+            $errors[] = 'Something went wrong. Please try again.';
+        }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -37,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_code'])) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Your Admin Code | P&amp;R Notes Admin</title>
+<title>Set Admin Code | P&amp;R Notes Admin</title>
 <link rel="stylesheet" href="<?php echo BASE_URL; ?>css/style.css">
 <link rel="stylesheet" href="<?php echo BASE_URL; ?>admin/css/admin.css">
 </head>
@@ -53,48 +72,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_code'])) {
       </svg>
       <span>P&amp;R Notes</span>
     </div>
-    <small>Admin Panel — Your Admin Login Code</small>
+    <small>Admin Panel — Set Your Login Code</small>
   </div>
 
   <div class="admin-login-card">
     <div class="admin-login-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
     </div>
-    <h1>Your Admin Login Code</h1>
-    <p>Save this code — you can use it to log in to the admin panel alongside your username/password.</p>
+    <h1>Create Your Admin Login Code</h1>
+    <p>Your email is verified. Set a login code you'll use to sign in to the admin panel (alongside your username/password).</p>
 
-    <div style="text-align:center;margin:24px 0;padding:22px;background:rgba(7,7,17,.6);border:1px dashed var(--accent-blue);border-radius:14px;">
-      <div style="font-size:1.5rem;font-weight:900;letter-spacing:.05em;
-        background:var(--grad-vio);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;word-break:break-all;">
-        <?php echo e($code); ?>
+    <?php if ($success): ?><div class="alert alert-success"><?php echo e($success); ?></div><?php endif; ?>
+    <?php if ($errors): ?>
+      <div class="alert alert-error"><?php foreach ($errors as $err) echo e($err).'<br>'; ?></div>
+    <?php endif; ?>
+
+    <form method="POST" action="setup_code.php" novalidate>
+      <input type="hidden" name="set_code" value="1">
+      <div class="form-group">
+        <label>New Admin Login Code</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input type="text" name="new_admin_code" placeholder="Enter a code (min 6 chars)" value="<?php echo e($newCode); ?>" required autofocus>
+        </div>
+        <p class="hint-text">At least 6 characters. Use a mix of letters/numbers for best security.</p>
       </div>
-    </div>
-
-    <button type="button" class="admin-btn-outline" id="copyBtn" onclick="copyCode()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-      Copy Code
-    </button>
-
-    <form method="POST" action="setup_code.php" style="margin-top:14px;">
-      <input type="hidden" name="confirm_code" value="1">
+      <div class="form-group">
+        <label>Confirm Admin Login Code</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input type="text" name="confirm_admin_code" placeholder="Re-enter your code" required>
+        </div>
+      </div>
       <button type="submit" class="admin-btn-primary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-        I've Saved My Code — Continue
+        Save &amp; Continue to Login
       </button>
     </form>
+
+    <div class="admin-login-foot">
+      <a href="login.php" style="color:#8b9bff;">Back to Admin Login</a>
+    </div>
   </div>
 </div>
-
-<script>
-function copyCode() {
-  const code = <?php echo json_encode($code); ?>;
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(code).then(() => {
-      const btn = document.getElementById('copyBtn');
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Copied!';
-    });
-  }
-}
-</script>
 </body>
 </html>

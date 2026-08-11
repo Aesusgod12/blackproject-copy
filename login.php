@@ -11,7 +11,7 @@ $redirect = $_GET['redirect'] ?? 'notes.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identity = trim($_POST['identity'] ?? '');
     $password = $_POST['password'] ?? '';
-    $redirect = $_POST['redirect'] ?: 'notes.php';
+    $redirect = !empty($_POST['redirect']) ? $_POST['redirect'] : ($_GET['redirect'] ?? 'notes.php');
 
     if ($identity === '' || $password === '') {
         $errors[] = 'Please enter your email/username and password.';
@@ -27,22 +27,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errors) {
-            $stmt = $conn->prepare("SELECT id, full_name, username, password, is_admin FROM users WHERE email=? OR username=?");
+            $stmt = $conn->prepare("SELECT id, email, full_name, username, password, is_admin, is_verified FROM users WHERE email=? OR username=?");
             $stmt->bind_param('ss', $identity, $identity);
             $stmt->execute();
             $result = $stmt->get_result();
             if ($result->num_rows === 1) {
                 $user = $result->fetch_assoc();
                 if (password_verify($password, $user['password'])) {
-                    $_SESSION['user_id']   = $user['id'];
-                    $_SESSION['full_name'] = $user['full_name'];
-                    $_SESSION['username']  = $user['username'];
-                    $_SESSION['is_admin']  = (bool)$user['is_admin'];
-                    header('Location: ' . $redirect);
-                    exit;
+                    // Block unverified users from logging in.
+                    if (empty($user['is_verified'])) {
+                        $errors[] = 'Please verify your email address before logging in. Check your inbox for the verification link.';
+                    } else {
+                        session_regenerate_id(true);
+                        $_SESSION['user_id']   = $user['id'];
+                        $_SESSION['full_name'] = $user['full_name'];
+                        $_SESSION['username']  = $user['username'];
+                        $_SESSION['is_admin']  = (bool)$user['is_admin'];
+                        header('Location: ' . $redirect);
+                        exit;
+                    }
+                } else {
+                    $errors[] = 'Invalid email/username or password.';
                 }
+            } else {
+                $errors[] = 'Invalid email/username or password.';
             }
-            $errors[] = 'Invalid email/username or password.';
             $stmt->close();
         }
     }

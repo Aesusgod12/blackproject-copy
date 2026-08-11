@@ -21,10 +21,25 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     admin_code_hash VARCHAR(255) NULL,
     is_admin TINYINT(1) NOT NULL DEFAULT 0,
+    is_verified TINYINT(1) NOT NULL DEFAULT 0,
     email_verified TINYINT(1) NOT NULL DEFAULT 0,
     verification_code_hash VARCHAR(255) NULL,
     verification_expires_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------
+-- Email Verification Links (one-time signup/verification tokens)
+-- ---------------------------------------------------------------
+CREATE TABLE email_verifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(150) NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_token (token_hash),
+    INDEX idx_email (email)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------
@@ -96,17 +111,70 @@ CREATE TABLE password_resets (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------
--- Seed data: Semester 1 subjects (matches the screenshot)
+-- Seed data: All 8 semesters (TU BCA syllabus)
 -- ---------------------------------------------------------------
 INSERT INTO subjects (name, semester) VALUES
-('Computer Fundamental', 1),
+-- Semester 1
+('Computer Fundamentals and Applications', 1),
 ('Programming in C', 1),
-('Mathematics I', 1),
 ('Digital Logic', 1),
+('Mathematics-I', 1),
+('Professional Communication and Ethics', 1),
 ('Hardware Workshop', 1),
-('Professional Communication', 1),
-('Ethics', 1),
-('Data Structure', 2);
+-- Semester 2
+('Discrete Structure', 2),
+('Microprocessor and Computer Architecture', 2),
+('OOP in Java', 2),
+('Mathematics-II', 2),
+('UX/UI Design', 2),
+('Principles of Management', 2),
+-- Semester 3
+('Data Structure and Algorithms', 3),
+('Database Management System', 3),
+('Web Technology-I', 3),
+('System Analysis and Design', 3),
+('Probability and Statistics', 3),
+('Applied Economics', 3),
+-- Semester 4
+('Operating System', 4),
+('Software Engineering', 4),
+('Numerical Methods', 4),
+('Python Programming', 4),
+('Web Technology-II', 4),
+-- Semester 5
+('Computer Network', 5),
+('Artificial Intelligence', 5),
+('Advance Java Programming', 5),
+('MIS and e-Business', 5),
+('Society and Technology', 5),
+-- Semester 6
+('Computer Graphics and Animation', 6),
+('Mobile Programming', 6),
+('Cryptography and Network Security', 6),
+('Technical Writing', 6),
+('Distributed System', 6),
+-- Semester 7
+('Cyber Security and Ethical Hacking', 7),
+('Software Project Management', 7),
+('Financial Accounting', 7),
+('Machine Learning', 7),
+('E-Commerce', 7),
+('Database Administration', 7),
+('Linux', 7),
+('Dotnet Technology', 7),
+('Business Intelligence', 7),
+('Software Testing and Quality Assurance', 7),
+('Data Visualization', 7),
+-- Semester 8
+('Cloud Computing', 8),
+('Network Administration', 8),
+('E-governance', 8),
+('Database Programming', 8),
+('Geographical Information System', 8),
+('Digital Marketing and SEO', 8),
+('Image Processing', 8),
+('Internet of Things (IoT)', 8),
+('Data Mining and Data Warehouse', 8);
 
 -- ---------------------------------------------------------------
 -- Creating your first admin account

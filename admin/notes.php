@@ -157,8 +157,8 @@ include 'includes/header.php';
           <td class="muted"><?php echo date('M j, Y', strtotime($n['upload_date'])); ?></td>
           <td><span class="status-badge status-<?php echo e($n['status']); ?>"><?php echo ucfirst(e($n['status'])); ?></span></td>
           <td>
-            <div class="admin-row-actions">
-              <a href="../note.php?id=<?php echo $n['id']; ?>" class="admin-btn blue" target="_blank">View</a>
+<div class="admin-row-actions">
+              <a href="view_note.php?id=<?php echo $n['id']; ?>" class="admin-btn blue">View</a>
               <?php if ($n['status'] === 'pending'): ?>
                 <form method="POST" style="display:inline;"><input type="hidden" name="note_id" value="<?php echo $n['id']; ?>"><input type="hidden" name="do_action" value="approve"><button class="admin-btn green" type="submit">Approve</button></form>
                 <form method="POST" style="display:inline;"><input type="hidden" name="note_id" value="<?php echo $n['id']; ?>"><input type="hidden" name="do_action" value="reject"><button class="admin-btn red" type="submit">Reject</button></form>

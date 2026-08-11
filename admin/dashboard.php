@@ -2,13 +2,6 @@
 require_once '../config.php';
 require_admin();
 
-// Allow the admin to dismiss the one-time "first admin credentials" banner.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['dismiss_first_admin'])) {
-    unset($_SESSION['first_admin_credentials']);
-    header('Location: dashboard.php');
-    exit;
-}
-
 $totalNotes    = $conn->query("SELECT COUNT(*) c FROM notes")->fetch_assoc()['c'];
 $pendingNotes  = $conn->query("SELECT COUNT(*) c FROM notes WHERE status='pending'")->fetch_assoc()['c'];
 $totalComments = $conn->query("SELECT COUNT(*) c FROM comments")->fetch_assoc()['c'];
@@ -98,7 +91,7 @@ include 'includes/header.php';
         <?php endif; ?>
         <?php while ($n = $recentNotes->fetch_assoc()): ?>
           <tr>
-            <td><a href="../note.php?id=<?php echo $n['id']; ?>" style="color:#5f85ff;"><?php echo e($n['title']); ?></a></td>
+<td><a href="view_note.php?id=<?php echo $n['id']; ?>" style="color:#5f85ff;"><?php echo e($n['title']); ?></a></td>
             <td class="muted"><?php echo e($n['subject_name']); ?></td>
             <td class="muted"><?php echo e($n['uploader']); ?></td>
             <td class="muted"><?php echo date('M j, Y', strtotime($n['upload_date'])); ?></td>
