@@ -288,3 +288,90 @@
 .admin-bootstrap-alert ul{margin:10px 0 0;padding-left:20px;}
 .admin-bootstrap-alert li{margin:3px 0;}
 .admin-bootstrap-alert strong{font-weight:900;}
+
+/* --- Admin upload section --- */
+.admin-upload-section {
+  background:linear-gradient(160deg,rgba(109,91,255,.1),rgba(34,211,238,.05));
+  border:1px solid var(--border-soft-2);
+  border-radius:16px;
+  padding:28px;
+}
+
+.admin-upload-card {
+  background:var(--bg-panel);
+  border:1px solid var(--border-soft);
+  border-radius:14px;
+  padding:28px;
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+}
+
+.admin-upload-card h2 {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:1.3rem;
+  font-weight:700;
+  color:#fff;
+  margin-bottom:20px;
+}
+
+.admin-upload-card form input[type="text"],
+.admin-upload-card form select,
+.admin-upload-card form textarea {
+  transition:all .2s;
+}
+
+.admin-upload-card form input[type="text"]:hover,
+.admin-upload-card form select:hover,
+.admin-upload-card form textarea:hover {
+  border-color:var(--cyan);
+  background:linear-gradient(135deg, rgba(30,27,240,0.12), rgba(34,211,238,0.08));
+}
+
+.admin-upload-card form input[type="text"]:focus,
+.admin-upload-card form select:focus,
+.admin-upload-card form textarea:focus {
+  border-color:var(--accent-blue);
+  background:linear-gradient(135deg, rgba(30,27,240,0.15), rgba(34,211,238,0.1));
+  box-shadow:0 0 12px rgba(109,91,255,.35);
+  outline:none;
+}
+
+.alert {
+  padding:12px 16px;
+  border-radius:8px;
+  font-size:.92rem;
+  border:1px solid;
+}
+
+.alert-success {
+  background-color:rgba(22,163,74,.15);
+  border-color:rgba(22,163,74,.4);
+  color:#4ade80;
+}
+
+.alert-error {
+  background-color:rgba(220,38,38,.15);
+  border-color:rgba(220,38,38,.4);
+  color:#f87171;
+}
+
+.btn-submit {
+  background:var(--grad);
+  border:none;
+  color:#fff;
+  padding:12px 24px;
+  border-radius:10px;
+  font-weight:700;
+  font-size:.95rem;
+  cursor:pointer;
+  transition:all .2s;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+}
+
+.btn-submit:hover {
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(109,91,255,.45);
+}

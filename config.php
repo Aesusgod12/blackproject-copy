@@ -37,6 +37,24 @@ $conn->query("CREATE TABLE IF NOT EXISTS email_verifications (
     INDEX idx_email (email)
 ) ENGINE=InnoDB");
 
+// Deletion requests table for admin approval workflow
+$conn->query("CREATE TABLE IF NOT EXISTS deletion_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    note_id INT NOT NULL,
+    user_id INT NOT NULL,
+    reason VARCHAR(255) NOT NULL,
+    status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    admin_id INT NULL,
+    admin_comment TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_pending_request (note_id, user_id, status),
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_status (status)
+) ENGINE=InnoDB");
+
 define('BASE_URL', '/blackproject/'); // app lives in the blackproject subfolder under htdocs
 define('UPLOAD_DIR', __DIR__ . '/uploads/');
 define('UPLOAD_URL', BASE_URL . 'uploads/');

@@ -4,8 +4,79 @@ require_login();
 
 $errors = [];
 $success = '';
+$editingNote = null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Handle deletion request (POST)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'request_delete') {
+    $noteId = (int)($_POST['note_id'] ?? 0);
+    
+    if ($noteId > 0) {
+        // Verify the note belongs to the current user
+        $stmt = $conn->prepare("SELECT id FROM notes WHERE id = ? AND uploaded_by = ?");
+        $stmt->bind_param('ii', $noteId, $_SESSION['user_id']);
+        $stmt->execute();
+        
+        if ($stmt->get_result()->num_rows === 1) {
+            // Create deletion request
+            $requestStmt = $conn->prepare("INSERT INTO deletion_requests (note_id, user_id, reason, status, created_at) 
+                                          VALUES (?, ?, ?, 'pending', NOW())
+                                          ON DUPLICATE KEY UPDATE status = 'pending', created_at = NOW()");
+            $reason = 'User requested deletion';
+            $requestStmt->bind_param('iis', $noteId, $_SESSION['user_id'], $reason);
+            
+            if ($requestStmt->execute()) {
+                $success = 'Deletion request submitted. Admin will review it shortly.';
+            } else {
+                $errors[] = 'Failed to submit deletion request. Please try again.';
+            }
+        } else {
+            $errors[] = 'Unauthorized: You can only request deletion of your own notes.';
+        }
+    }
+}
+
+// Handle edit form display
+if (isset($_GET['action']) && $_GET['action'] === 'edit' && isset($_GET['id'])) {
+    $editId = (int)$_GET['id'];
+    $stmt = $conn->prepare("SELECT n.id, n.title, n.description, n.subject_id, n.semester, s.name 
+                            FROM notes n JOIN subjects s ON s.id = n.subject_id
+                            WHERE n.id = ? AND n.uploaded_by = ?");
+    $stmt->bind_param('ii', $editId, $_SESSION['user_id']);
+    $stmt->execute();
+    $editingNote = $stmt->get_result()->fetch_assoc();
+}
+
+// Handle edit update (POST)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit') {
+    $noteId = (int)($_POST['note_id'] ?? 0);
+    $title = trim($_POST['title'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    
+    // Verify ownership
+    $stmt = $conn->prepare("SELECT id FROM notes WHERE id = ? AND uploaded_by = ?");
+    $stmt->bind_param('ii', $noteId, $_SESSION['user_id']);
+    $stmt->execute();
+    
+    if ($stmt->get_result()->num_rows === 1) {
+        if ($title === '') {
+            $errors[] = 'Please fill in the Note Title.';
+        } else {
+            $updateStmt = $conn->prepare("UPDATE notes SET title = ?, description = ? WHERE id = ? AND uploaded_by = ?");
+            $updateStmt->bind_param('ssii', $title, $description, $noteId, $_SESSION['user_id']);
+            if ($updateStmt->execute()) {
+                $success = 'Note updated successfully.';
+                $editingNote = null;
+            } else {
+                $errors[] = 'Failed to update note. Please try again.';
+            }
+        }
+    } else {
+        $errors[] = 'Unauthorized: You can only edit your own notes.';
+    }
+}
+
+// Handle new upload
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['action'])) {
     $title = trim($_POST['title'] ?? '');
     $subject_id = (int)($_POST['subject_id'] ?? 0);
     $semester = (int)($_POST['semester'] ?? 0);
@@ -63,8 +134,8 @@ include 'includes/header.php';
 ?>
 
 <div class="page-head">
-  <h1>Upload Notes</h1>
-  <p>Share your study materials with other students. All uploads will be reviewed by admin before publishing.</p>
+  <h1><?php echo $editingNote ? 'Edit Note' : 'Upload Notes'; ?></h1>
+  <p><?php echo $editingNote ? 'Update your note information.' : 'Share your study materials with other students. All uploads will be reviewed by admin before publishing.'; ?></p>
 </div>
 
 <div class="upload-grid">
@@ -74,13 +145,48 @@ include 'includes/header.php';
       <div class="alert alert-error"><?php foreach ($errors as $err) echo e($err).'<br>'; ?></div>
     <?php endif; ?>
 
-    <form method="POST" action="upload.php" enctype="multipart/form-data">
-      <div class="form-group">
-        <label>Note Title *</label>
-        <input type="text" name="title" placeholder="Enter note title" value="<?php echo e($title ?? ''); ?>" required>
-      </div>
-      <div class="form-group">
-        <label>Semester *</label>
+    <?php if ($editingNote): ?>
+      <!-- Edit Form -->
+      <form method="POST" action="upload.php">
+        <input type="hidden" name="action" value="edit">
+        <input type="hidden" name="note_id" value="<?php echo $editingNote['id']; ?>">
+        
+        <div class="form-group">
+          <label>Note Title *</label>
+          <input type="text" name="title" placeholder="Enter note title" value="<?php echo e($editingNote['title']); ?>" required>
+        </div>
+        
+        <div class="form-group">
+          <label>Semester</label>
+          <input type="text" value="Semester <?php echo $editingNote['semester']; ?>" disabled style="cursor:not-allowed;opacity:0.7;">
+          <p class="file-hint">Semester cannot be changed. Subject: <?php echo e($editingNote['name']); ?></p>
+        </div>
+        
+        <div class="form-group">
+          <label>Description (Optional)</label>
+          <textarea name="description" placeholder="Enter a short description about your notes..."><?php echo e($editingNote['description'] ?? ''); ?></textarea>
+        </div>
+        
+        <div class="upload-submit-row">
+          <button type="submit" class="btn-submit">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Update Note
+          </button>
+          <a href="upload.php" class="btn-outline" style="margin-left:10px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            Cancel
+          </a>
+        </div>
+      </form>
+    <?php else: ?>
+      <!-- Upload Form -->
+      <form method="POST" action="upload.php" enctype="multipart/form-data">
+        <div class="form-group">
+          <label>Note Title *</label>
+          <input type="text" name="title" placeholder="Enter note title" value="<?php echo e($title ?? ''); ?>" required>
+        </div>
+        <div class="form-group">
+          <label>Semester *</label>
         <select name="semester" id="semester" required>
           <option value="">Select semester</option>
           <?php for ($i = 1; $i <= 8; $i++): ?>
@@ -105,6 +211,12 @@ include 'includes/header.php';
         </div>
         <input type="file" id="document" name="document" accept="application/pdf" style="display:none" required>
         <p class="file-hint">PDF only, max size 20MB</p>
+        <div id="file-warning" style="display:none; margin-top:8px; padding:10px; background-color:#fee; border:1px solid #fcc; border-radius:4px; color:#c33; font-size:0.9rem;">
+          ⚠️ Only PDF files are allowed. Please select a PDF file.
+        </div>
+        <div id="file-name" style="display:none; margin-top:8px; padding:10px; background-color:#efe; border:1px solid #cfc; border-radius:4px; color:#3c3; font-size:0.9rem;">
+          ✓ <span id="selected-file-name"></span>
+        </div>
       </div>
       <div class="form-group">
         <label>Description (Optional)</label>
@@ -117,6 +229,7 @@ include 'includes/header.php';
         </button>
       </div>
     </form>
+    <?php endif; ?>
   </div>
 
   <div>
@@ -175,7 +288,7 @@ include 'includes/header.php';
 </div>
 <div style="padding:0 40px 60px;">
   <table class="admin-table">
-    <thead><tr><th>Title</th><th>Subject</th><th>Uploaded</th><th>Status</th></tr></thead>
+    <thead><tr><th>Title</th><th>Subject</th><th>Uploaded</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
       <?php while ($m = $mySubmissions->fetch_assoc()): ?>
         <tr>
@@ -183,6 +296,16 @@ include 'includes/header.php';
           <td><?php echo e($m['subject_name']); ?></td>
           <td><?php echo date('M j, Y', strtotime($m['upload_date'])); ?></td>
           <td><span class="status-badge status-<?php echo e($m['status']); ?>"><?php echo ucfirst(e($m['status'])); ?></span></td>
+          <td>
+            <div class="action-buttons">
+              <a href="upload.php?action=edit&id=<?php echo (int)$m['id']; ?>" class="btn-action btn-edit" title="Edit">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </a>
+              <a href="javascript:void(0);" onclick="requestDeleteNote(<?php echo (int)$m['id']; ?>)" class="btn-action btn-delete" title="Request Deletion">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+              </a>
+            </div>
+          </td>
         </tr>
       <?php endwhile; ?>
     </tbody>
@@ -192,10 +315,65 @@ include 'includes/header.php';
 
 <script src="js/main.js"></script>
 <script>
+function requestDeleteNote(noteId) {
+  if (confirm('Request deletion of this note? An admin will review and process your request.')) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = 'upload.php';
+    form.innerHTML = '<input type="hidden" name="action" value="request_delete"><input type="hidden" name="note_id" value="' + noteId + '">';
+    document.body.appendChild(form);
+    form.submit();
+  }
+}
+
 (function () {
   const semesterSelect = document.getElementById('semester');
+  if (!semesterSelect) return; // Exit if not on upload form
+  
   const subjectSelect = document.getElementById('subject_id');
   const subjectOptions = Array.prototype.slice.call(subjectSelect.querySelectorAll('option[data-semester]'));
+  const documentInput = document.getElementById('document');
+  const fileWarning = document.getElementById('file-warning');
+  const fileName = document.getElementById('file-name');
+  const selectedFileName = document.getElementById('selected-file-name');
+
+  // Real-time file validation
+  documentInput.addEventListener('change', function () {
+    if (this.files && this.files.length > 0) {
+      const file = this.files[0];
+      const fileExt = file.name.split('.').pop().toLowerCase();
+      
+      if (fileExt !== 'pdf') {
+        fileWarning.style.display = 'block';
+        fileName.style.display = 'none';
+      } else {
+        fileWarning.style.display = 'none';
+        fileName.style.display = 'block';
+        selectedFileName.textContent = file.name;
+      }
+    }
+  });
+
+  // Handle drag and drop
+  const dropzone = document.getElementById('dropzone');
+  if (dropzone) {
+    dropzone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      this.style.opacity = '0.7';
+    });
+    dropzone.addEventListener('dragleave', function () {
+      this.style.opacity = '1';
+    });
+    dropzone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      this.style.opacity = '1';
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        documentInput.files = e.dataTransfer.files;
+        const changeEvent = new Event('change', { bubbles: true });
+        documentInput.dispatchEvent(changeEvent);
+      }
+    });
+  }
 
   function filterSubjects() {
     const sem = semesterSelect.value;

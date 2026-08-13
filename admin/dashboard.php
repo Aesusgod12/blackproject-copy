@@ -6,6 +6,7 @@ $totalNotes    = $conn->query("SELECT COUNT(*) c FROM notes")->fetch_assoc()['c'
 $pendingNotes  = $conn->query("SELECT COUNT(*) c FROM notes WHERE status='pending'")->fetch_assoc()['c'];
 $totalComments = $conn->query("SELECT COUNT(*) c FROM comments")->fetch_assoc()['c'];
 $totalReports  = $conn->query("SELECT COUNT(*) c FROM reports")->fetch_assoc()['c'];
+$deletionRequests = $conn->query("SELECT COUNT(*) c FROM deletion_requests WHERE status='pending'")->fetch_assoc()['c'];
 
 $recentNotes = $conn->query(
     "SELECT n.id, n.title, n.status, n.upload_date, s.name subject_name, u.full_name uploader
@@ -74,6 +75,17 @@ include 'includes/header.php';
       </div>
     </div>
     <a href="reports.php" class="admin-stat-link">View reports &rarr;</a>
+  </div>
+
+  <div class="admin-stat-card">
+    <div class="admin-stat-top">
+      <div class="admin-stat-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></div>
+      <div>
+        <div class="admin-stat-label">Deletion Requests</div>
+        <div class="admin-stat-num"><?php echo (int)$deletionRequests; ?></div>
+      </div>
+    </div>
+    <a href="deletion_requests.php" class="admin-stat-link">Review requests &rarr;</a>
   </div>
 </div>
 

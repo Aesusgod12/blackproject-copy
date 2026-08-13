@@ -2,6 +2,53 @@
 require_once '../config.php';
 require_admin();
 
+$errors = [];
+$success = '';
+
+// ---- Handle admin upload note ----
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_action']) && $_POST['admin_action'] === 'upload_note') {
+    $title = trim($_POST['title'] ?? '');
+    $subject_id = (int)($_POST['subject_id'] ?? 0);
+    $semester = (int)($_POST['semester'] ?? 0);
+    $description = trim($_POST['description'] ?? '');
+
+    if ($title === '' || $subject_id === 0 || $semester === 0) {
+        $errors[] = 'Please fill in the Note Title, Subject and Semester.';
+    }
+    if (!isset($_FILES['document']) || $_FILES['document']['error'] !== UPLOAD_ERR_OK) {
+        $errors[] = 'Please choose a PDF file to upload.';
+    } else {
+        $file = $_FILES['document'];
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if ($ext !== 'pdf') {
+            $errors[] = 'Only PDF files are allowed.';
+        }
+        if ($file['size'] > 20 * 1024 * 1024) {
+            $errors[] = 'File must be smaller than 20MB.';
+        }
+    }
+
+    if (!$errors) {
+        if (!is_dir(UPLOAD_DIR)) mkdir(UPLOAD_DIR, 0775, true);
+        $newName = uniqid('note_', true) . '.pdf';
+        $destination = UPLOAD_DIR . $newName;
+
+        if (move_uploaded_file($_FILES['document']['tmp_name'], $destination)) {
+            $stmt = $conn->prepare("INSERT INTO notes (title, subject_id, semester, description, file_path, uploaded_by, status)
+                                     VALUES (?,?,?,?,?,?,'approved')");
+            $stmt->bind_param('siissi', $title, $subject_id, $semester, $description, $newName, $_SESSION['user_id']);
+            if ($stmt->execute()) {
+                $success = 'Note uploaded successfully and published immediately.';
+                $title = $description = '';
+            } else {
+                $errors[] = 'Database error while saving the note. Please try again.';
+            }
+        } else {
+            $errors[] = 'Failed to move uploaded file. Please try again.';
+        }
+    }
+}
+
 // ---- Handle actions (approve / reject / block / unblock / delete) ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['note_id'], $_POST['do_action'])) {
     $note_id = (int)$_POST['note_id'];
@@ -115,6 +162,84 @@ include 'includes/header.php';
 <h1>Notes Management</h1>
 <p class="admin-sub">Manage all notes from students.</p>
 
+<?php 
+$subjects = $conn->query("SELECT id, name, semester FROM subjects ORDER BY semester, name");
+?>
+
+<!-- Admin Upload Section -->
+<div class="admin-upload-section" style="margin-bottom:32px;">
+  <div class="admin-upload-card">
+    <h2 style="font-size:1.3rem;margin-bottom:20px;color:#fff;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:8px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Add New Note
+    </h2>
+    
+    <?php if ($success): ?><div class="alert alert-success" style="margin-bottom:16px;"><?php echo e($success); ?></div><?php endif; ?>
+    <?php if ($errors): ?><div class="alert alert-error" style="margin-bottom:16px;"><?php foreach ($errors as $err) echo e($err).'<br>'; ?></div><?php endif; ?>
+    
+    <form method="POST" action="notes.php" enctype="multipart/form-data">
+      <input type="hidden" name="admin_action" value="upload_note">
+      
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div>
+          <label style="display:block;font-weight:600;margin-bottom:8px;font-size:.95rem;color:var(--text-muted-2);">Note Title *</label>
+          <input type="text" name="title" placeholder="Enter note title" required
+                 style="width:100%;background:linear-gradient(135deg, rgba(30,27,240,0.08), rgba(34,211,238,0.05));border:1.5px solid var(--border-soft-2);border-radius:12px;padding:12px 14px;color:#fff;font-size:.95rem;">
+        </div>
+        
+        <div>
+          <label style="display:block;font-weight:600;margin-bottom:8px;font-size:.95rem;color:var(--text-muted-2);">Semester *</label>
+          <select name="semester" id="admin-semester" required
+                  style="width:100%;background:linear-gradient(135deg, rgba(30,27,240,0.08), rgba(34,211,238,0.05));border:1.5px solid var(--border-soft-2);border-radius:12px;padding:12px 14px;color:#fff;font-size:.95rem;cursor:pointer;appearance:none;">
+            <option value="">Select semester</option>
+            <?php for ($i = 1; $i <= 8; $i++): ?>
+              <option value="<?php echo $i; ?>">Semester <?php echo $i; ?></option>
+            <?php endfor; ?>
+          </select>
+        </div>
+      </div>
+      
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-weight:600;margin-bottom:8px;font-size:.95rem;color:var(--text-muted-2);">Subject *</label>
+        <select name="subject_id" id="admin-subject" required
+                style="width:100%;background:linear-gradient(135deg, rgba(30,27,240,0.08), rgba(34,211,238,0.05));border:1.5px solid var(--border-soft-2);border-radius:12px;padding:12px 14px;color:#fff;font-size:.95rem;cursor:pointer;appearance:none;">
+          <option value="">Select semester first</option>
+          <?php while ($s = $subjects->fetch_assoc()): ?>
+            <option value="<?php echo $s['id']; ?>" data-semester="<?php echo $s['semester']; ?>"><?php echo e($s['name']); ?></option>
+          <?php endwhile; ?>
+        </select>
+      </div>
+      
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-weight:600;margin-bottom:8px;font-size:.95rem;color:var(--text-muted-2);">PDF File *</label>
+        <div style="border:2px dashed var(--border-soft-2);border-radius:12px;padding:32px 16px;text-align:center;cursor:pointer;background:rgba(7,7,17,.3);transition:all .25s;" id="admin-dropzone" onclick="document.getElementById('admin-document').click();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:32px;height:32px;margin:0 auto 12px;color:var(--cyan);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div style="color:var(--text-muted);">Drag & drop your file here<br>or <a href="#" style="color:var(--cyan);font-weight:700;">click to browse</a></div>
+        </div>
+        <input type="file" id="admin-document" name="document" accept="application/pdf" style="display:none;" required>
+        <p style="font-size:.9rem;color:var(--text-muted);margin-top:8px;">PDF only, max size 20MB</p>
+        <div id="admin-file-warning" style="display:none;margin-top:8px;padding:10px;background-color:#fee;border:1px solid #fcc;border-radius:4px;color:#c33;font-size:0.9rem;">
+          ⚠️ Only PDF files are allowed. Please select a PDF file.
+        </div>
+        <div id="admin-file-name" style="display:none;margin-top:8px;padding:10px;background-color:#efe;border:1px solid #cfc;border-radius:4px;color:#3c3;font-size:0.9rem;">
+          ✓ <span id="admin-selected-file-name"></span>
+        </div>
+      </div>
+      
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-weight:600;margin-bottom:8px;font-size:.95rem;color:var(--text-muted-2);">Description (Optional)</label>
+        <textarea name="description" placeholder="Enter a short description about this note..."
+                  style="width:100%;background:linear-gradient(135deg, rgba(30,27,240,0.08), rgba(34,211,238,0.05));border:1.5px solid var(--border-soft-2);border-radius:12px;padding:12px 14px;color:#fff;font-size:.95rem;min-height:100px;resize:vertical;"></textarea>
+      </div>
+      
+      <button type="submit" class="btn-submit" style="width:100%;padding:12px 24px;font-weight:600;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:8px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload & Publish Now
+      </button>
+    </form>
+  </div>
+</div>
+
 <div class="admin-toolbar">
   <form method="GET" class="admin-search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -200,6 +325,77 @@ function updateParam(key, value) {
   params.set('page', 1);
   return params.toString();
 }
+
+// Admin upload form functionality
+(function () {
+  const semesterSelect = document.getElementById('admin-semester');
+  const subjectSelect = document.getElementById('admin-subject');
+  const documentInput = document.getElementById('admin-document');
+  const dropzone = document.getElementById('admin-dropzone');
+  const fileWarning = document.getElementById('admin-file-warning');
+  const fileName = document.getElementById('admin-file-name');
+  const selectedFileName = document.getElementById('admin-selected-file-name');
+
+  if (!semesterSelect) return; // Exit if admin upload form not on page
+
+  const subjectOptions = Array.prototype.slice.call(subjectSelect.querySelectorAll('option[data-semester]'));
+
+  // Filter subjects by semester
+  function filterSubjects() {
+    const sem = semesterSelect.value;
+    subjectSelect.innerHTML = '<option value="">Select semester first</option>';
+    if (sem === '') return;
+    
+    subjectOptions.forEach(function (opt) {
+      if (opt.getAttribute('data-semester') === sem) {
+        subjectSelect.appendChild(opt.cloneNode(true));
+      }
+    });
+    
+    if (subjectSelect.options.length === 1) {
+      subjectSelect.innerHTML = '<option value="">No subjects available for this semester</option>';
+    }
+  }
+
+  semesterSelect.addEventListener('change', filterSubjects);
+
+  // Real-time file validation
+  documentInput.addEventListener('change', function () {
+    if (this.files && this.files.length > 0) {
+      const file = this.files[0];
+      const fileExt = file.name.split('.').pop().toLowerCase();
+      
+      if (fileExt !== 'pdf') {
+        fileWarning.style.display = 'block';
+        fileName.style.display = 'none';
+      } else {
+        fileWarning.style.display = 'none';
+        fileName.style.display = 'block';
+        selectedFileName.textContent = file.name;
+      }
+    }
+  });
+
+  // Handle drag and drop
+  if (dropzone) {
+    dropzone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      this.style.opacity = '0.7';
+    });
+    dropzone.addEventListener('dragleave', function () {
+      this.style.opacity = '1';
+    });
+    dropzone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      this.style.opacity = '1';
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        documentInput.files = e.dataTransfer.files;
+        const changeEvent = new Event('change', { bubbles: true });
+        documentInput.dispatchEvent(changeEvent);
+      }
+    });
+  }
+})();
 </script>
 
 <?php include 'includes/footer.php'; ?>
