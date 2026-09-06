@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload Notes | P&R Notes</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-logo">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="50,8 90,78 10,78" fill="none" stroke="#e0332f" stroke-width="6"/>
+          <polygon points="50,92 10,22 90,22" fill="none" stroke="#e0332f" stroke-width="6"/>
+          <circle cx="50" cy="50" r="20" fill="#ffffff"/>
+          <text x="50" y="55" font-size="13" font-weight="700" text-anchor="middle" fill="#e0332f" font-family="Arial">P&amp;R</text>
+        </svg>
+      </span>
+      P&amp;R Notes
+    </a>
+    <nav class="main-nav">
+      <a href="index.html">Home</a>
+      <a href="notes.html">Notes</a>
+      <a href="upload.html" class="active">Uploads</a>
+      <a href="about.html">About us</a>
+    </nav>
+    <div class="header-right">
+      <a href="login.html" class="btn-login">Log In</a>
+    </div>
+  </div>
+</header>
+
+<div class="page-head">
+  <h1>Upload Notes</h1>
+  <p>Share your study materials with other students. All uploads will be reviewed by admin before publishing.</p>
+</div>
+
+<div class="upload-grid">
+  <div class="upload-card">
+    <form method="POST" action="upload.php" enctype="multipart/form-data">
+      <div class="form-group">
+        <label>Note Title *</label>
+        <input type="text" name="title" placeholder="Enter note title" required>
+      </div>
+      <div class="form-group">
+        <label>Subject *</label>
+        <select name="subject_id" id="subject_id" required>
+          <option value="">Select subject</option>
+          <option value="1" data-semester="1">Computer Fundamental (Semester 1)</option>
+          <option value="2" data-semester="1">Programming in C (Semester 1)</option>
+          <option value="3" data-semester="1">Mathematics I (Semester 1)</option>
+          <option value="4" data-semester="1">Digital Logic (Semester 1)</option>
+          <option value="5" data-semester="1">Hardware Workshop (Semester 1)</option>
+          <option value="6" data-semester="1">Professional Communication (Semester 1)</option>
+          <option value="7" data-semester="1">Ethics (Semester 1)</option>
+          <option value="8" data-semester="2">Data Structure (Semester 2)</option>
+        </select>
+      </div>
+      <div class="two-col">
+        <div class="form-group">
+          <label>Semester *</label>
+          <select name="semester" id="semester" required>
+            <option value="">Select semester</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Document File *</label>
+          <div class="dropzone" id="dropzone" onclick="document.getElementById('document').click();">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div id="dz-text">Drag &amp; drop your file here<br>or <a href="#">click to browse</a></div>
+          </div>
+          <input type="file" id="document" name="document" accept="application/pdf" style="display:none" required>
+          <p class="file-hint">PDF only, max size 20MB</p>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description (Optional)</label>
+        <textarea name="description" placeholder="Enter a short description about your notes..."></textarea>
+      </div>
+      <div class="upload-terms">
+        <input type="checkbox" name="agree" id="agree" style="margin-top:3px;">
+        <label for="agree">By uploading, you agree to our <a href="#">Terms of Use</a> and <a href="#">Community Guidelines</a>.</label>
+      </div>
+      <div class="upload-submit-row">
+        <button type="submit" class="btn-submit">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Submit for Review
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div>
+    <div class="side-info-card">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        Upload Guidelines
+      </h3>
+      <ul class="guideline-list">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Upload only your original notes.</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Notes must be related to TU BCA syllabus.</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> File must be in PDF format.</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Make sure the content is clear and readable.</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Do not upload copyrighted or inappropriate content.</li>
+      </ul>
+    </div>
+
+    <div class="side-info-card">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        What happens next?
+      </h3>
+      <div class="steps-list">
+        <div class="step-item">
+          <div class="step-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          <div><h4>1. You upload your note</h4><p>We receive your submission.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+          <div><h4>2. Admin review</h4><p>Our team will review your note.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <div><h4>3. Get approved</h4><p>Once approved, it will be published for other students.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="help-banner">
+  <div class="help-banner-left">
+    <div class="help-shield">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <div>
+      <h3>Help others learn</h3>
+      <p>Your notes can help many students understand difficult topics better.<br>Thank you for contributing to our learning community!</p>
+    </div>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-col">
+      <h3>P&amp;R Notes</h3>
+      <p>A student-driven notes platform for BCA students at Tribhuvan University, Nepal.</p>
+      <div class="social-icons">
+        <a href="#" aria-label="Facebook"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
+        <a href="#" aria-label="Instagram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></a>
+        <a href="#" aria-label="Google"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 12h-9"/></svg></a>
+      </div>
+    </div>
+    <div class="footer-divider"></div>
+    <div class="footer-col">
+      <h3>Contact</h3>
+      <ul class="contact-list">
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 10c0 7-9 12-9 12S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Balkumari, Lalitpur, Nepal</li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg> timalsinaprasun2@gmail.com</li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.4 2.1L8 9.9a16 16 0 0 0 6 6l1.4-1.4a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.8 2z"/></svg> +977-98XXXXXXXX</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-note">
+    Join our growing community of learners by exploring notes, sharing your own resources, and helping make education more accessible for every TU BCA student.
+  </div>
+  <div class="footer-bottom">
+    <span>&copy; 2025 P&amp;R Notes. All rights reserved.</span>
+    <span>Made with &#9825; for TU BCA student.</span>
+  </div>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>
